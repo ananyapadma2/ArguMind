@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ArguMind</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:#eef1ff;font:16px/1.55 "Segoe UI",sans-serif;background:radial-gradient(circle at 80% 0,#2a0f55,transparent 55%),#060918}
+button,input,textarea,select{font:inherit;color:inherit;background:#111a3d;border:1px solid #6d5bd0;border-radius:8px;padding:8px 14px}button{cursor:pointer}button:hover{box-shadow:0 0 12px #22d3ee88}button.go{background:#6d28d9}button:disabled{opacity:.5;cursor:default}
+.shell{display:grid;grid-template-columns:245px minmax(0,1fr);min-height:100vh}
+aside{border-right:1px solid #22d3ee55;background:#0d1433aa;padding:18px 14px;height:100vh;overflow:auto;position:sticky;top:0}
+.brand{font-size:22px;color:#22d3ee;font-weight:700;margin:0 0 18px}aside h2{font-size:13px;color:#a78bfa;margin:22px 8px 8px;text-transform:uppercase;letter-spacing:.08em}
+aside button{display:block;width:100%;text-align:left;margin:5px 0;overflow-wrap:anywhere}aside .plain{background:transparent;border-color:transparent}aside .active{border-color:#22d3ee;background:#111a3d}
+main{width:min(100%,1000px);margin:0 auto;padding:28px;min-width:0}h1{font-size:28px;margin:0 0 18px}h3{margin:0 0 6px;color:var(--c,#22d3ee)}
+.card{border:1px solid var(--c,#6d5bd0);border-left-width:5px;border-radius:10px;padding:14px;margin:12px 0;background:#0d1433cc;white-space:pre-wrap;overflow-wrap:anywhere}
+.composer{margin:20px 0;border:1px solid #6d5bd0;border-radius:10px;padding:14px;background:#0d1433cc}
+textarea{width:100%;resize:vertical;min-height:90px}select{max-width:100%}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}.warn{color:#fbbf24}.muted{color:#b3bad5;font-size:14px}details{margin:12px 0}summary{cursor:pointer;color:#a78bfa}progress{width:100%;accent-color:#22d3ee}
+@media(max-width:700px){.shell{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid #22d3ee55}main{padding:16px}}
+
+.shell{height:100vh;min-height:0;overflow:hidden}
+aside{height:100vh}
+main{height:100vh;display:flex;flex-direction:column;width:100%;max-width:none;padding:0;overflow:hidden}
+.chathead{padding:16px 24px;border-bottom:1px solid #22d3ee55;font-weight:600;flex-shrink:0;color:#eef1ff}
+.thread{flex:1;overflow:auto;padding:20px max(24px,calc((100% - 850px)/2));min-height:0}
+.thread h1{font-size:24px}
+.userbubble{background:#26366c;border:1px solid #6d5bd0;border-radius:20px 20px 4px 20px;padding:12px 18px;max-width:80%;width:fit-content;margin:8px 0 24px auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.thread .card{background:transparent;border:0;padding:4px 0;margin:10px 0}
+.thread .card h3{margin-bottom:10px}
+.thread section.card section.card,.thread div .card{border:1px solid #6d5bd0;border-left-width:5px;padding:14px;background:#0d1433cc}
+.composer{flex-shrink:0;width:min(850px,calc(100% - 48px));margin:0 auto 18px;border-radius:18px}
+.composer textarea{border:0;background:transparent;min-height:64px;outline:none;padding:4px;resize:vertical}
+.composer .actions{justify-content:flex-end}
+.composer details{font-size:14px}
+.composer details select{margin:4px 10px 4px 0}
+aside button.plain{border-radius:8px;padding:8px 10px}
+@media(max-width:700px){.shell{grid-template-columns:155px minmax(0,1fr)}aside{position:static;height:100vh;border-right:1px solid #22d3ee55;border-bottom:0;padding:10px 6px}main{padding:0}.thread{padding:12px}.composer{width:calc(100% - 20px)}}
+.agentdetails{padding:8px 10px;border-left:2px solid #6d5bd0;margin:4px 0 10px 8px;overflow-wrap:anywhere}
+.agenttext{white-space:pre-wrap;font-size:13px;margin:10px 0;max-height:260px;overflow:auto}
+.agentdialog{color:#eef1ff;background:#0d1433;border:1px solid #6d5bd0;border-radius:16px;width:min(560px,94vw);height:min(680px,90vh);padding:16px}
+.agentdialog[open]{display:flex;flex-direction:column}.agentdialog::backdrop{background:#06091899}
+.agenthead{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #6d5bd0;padding-bottom:10px}
+.agentlog{flex:1;overflow:auto;padding:12px 0;min-height:0}.agentform{border-top:1px solid #6d5bd0;padding-top:10px;text-align:right}
+.agentform textarea{min-height:65px}.agentform .warn{text-align:left;margin:4px 0}
+</style></head><body>
+<div class="shell"><aside><div class="brand">ArguMind</div><button id="new" class="go">＋ New chat</button><h2>Agents</h2><div id="agents"></div><h2>History</h2><div id="history"></div></aside>
+<main id="main"></main></div>
+<script src="pages-adapter.js"></script>
+<script>
+const $=id=>document.getElementById(id), main=$('main');
+const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
+const button=(txt,fn,cls)=>{const e=el('button',txt,cls);e.onclick=fn;return e};
+const card=(title,body,color)=>{const e=el('section',null,'card');if(color)e.style.setProperty('--c',color);e.append(el('h3',title),el('div',body));return e};
+async function api(url,opt){const r=await fetch(url,opt);const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Request failed');return d}
+let status,history=[],turns=[],busy=false,selected=null,view='chat',expandedAgent=null,expandedHistory=null;
+const format=k=>k.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
+const value=v=>Array.isArray(v)?v.map(x=>'• '+x).join('\n'):String(v);
+function sidebar(){
+ $('history').replaceChildren(...(history.length?history.filter(d=>!d.parent_id).map(d=>{
+  const row=el('div');const b=button(d.question,()=>{expandedHistory=expandedHistory===d.id?null:d.id;sidebar()},'plain'+(turns[0]?.id===d.id?' active':''));
+  b.setAttribute('aria-expanded',String(expandedHistory===d.id));row.append(b);
+  if(expandedHistory===d.id){const detail=el('div',null,'agentdetails');detail.append(el('div',d.created_at+' · '+d.domain,'muted'),el('div',d.recommendation,'agenttext'),button('Open chat',()=>openChat(d.id)));row.append(detail)}
+  return row;
+ }):[el('div','No saved chats yet.','muted')]));
+ $('agents').replaceChildren(...status.agents.map(a=>{
+  const row=el('div');const b=button(a.icon+' '+a.name,()=>{
+   openAgentChat(a);
+  },'plain'+(expandedAgent===a.name?' active':''));
+  row.append(b);
+
+  return row;
+ }));
+ $('new').disabled=busy;
+}
+async function reload(){history=await api('/api/debates');sidebar()}
+function newChat(){if(busy)return;selected=null;turns=[];view='chat';sidebar();chat()}
+async function openChat(id){if(busy)return;try{
+ let latest=id;const visited=new Set([id]);
+ for(;;){const child=history.find(h=>h.parent_id===latest&&!visited.has(h.id));if(!child)break;latest=child.id;visited.add(latest)}
+ id=latest;const d=await api('/api/debates/'+id);const chain=[d];const seen=new Set([id]);let prev=d.parent_id;
+ while(prev&&!seen.has(prev)){seen.add(prev);const earlier=await api('/api/debates/'+prev);chain.unshift(earlier);prev=earlier.parent_id}
+ selected=id;turns=chain;view='chat';sidebar();chat()}catch(e){error(e)}}
+function error(e){(main.querySelector('.thread')||main).append(el('p',e.message,'warn'))}
+function reviews(parent,d){
+ const box=el('div');box.hidden=true;
+ for(const a of status.agents){
+  const sec=el('section',null,'card');sec.style.setProperty('--c',a.color);sec.append(el('h3',a.icon+' '+a.name));
+  const msgs=d.messages.filter(m=>m.agent===a.name);
+  for(const m of msgs)sec.append(el('div',(m.round?'Round '+m.round+'\n':'')+m.content));
+  const structured=a.name==='Evaluator Agent'?d.evaluation:a.name==='Judge Agent'?d.decision:null;
+  if(structured)for(const [k,v] of Object.entries(structured))sec.append(el('div',format(k)+'\n'+(v&&typeof v==='object'&&!Array.isArray(v)?v.score+'/100 — '+v.reason:value(v))));
+  box.append(sec);
+ }
+ const toggle=button('Review 5 agent answers',()=>{box.hidden=!box.hidden;toggle.textContent=box.hidden?'Review 5 agent answers':'Hide agent answers'});
+ parent.append(toggle,box);
+}
+function turn(parent,d){
+ parent.append(el('div',d.question,'userbubble'));
+ if(d.mode==='demo')parent.append(el('p','Demo mode · sample output','warn'));
+ const judge=status.agents.find(a=>a.name==='Judge Agent');
+ const answer=card(judge.icon+' Judge Agent',d.decision.decision_summary||d.decision.recommendation,judge.color);
+ if(d.decision.recommendation && d.decision.recommendation!==d.decision.decision_summary)answer.append(el('p',d.decision.recommendation));
+ for(const [k,label] of [['supporting_reasons','Reasons'],['opposing_arguments_considered','Considerations'],['risks','Risks'],['limitations','Limitations'],['next_steps','Next steps']]){
+ const items=d.decision[k];if(Array.isArray(items)&&items.length)answer.append(el('p',label+'\n'+value(items)));
+ }
+ if(d.decision.confidence)answer.append(el('div','Confidence: '+d.decision.confidence,'muted'));
+ parent.append(answer);reviews(parent,d);
+}
+function chat(){
+ view='chat';main.style.overflow='hidden';main.replaceChildren(el('header',turns.length?turns[0].question:'New chat','chathead'));
+ const thread=el('div',null,'thread');main.append(thread);
+ if(!turns.length)thread.append(el('h1','How can ArguMind help?'));
+ for(const d of turns)turn(thread,d);
+ const form=el('form',null,'composer'),q=el('textarea');q.placeholder='Message ArguMind…';q.required=true;q.minLength=8;q.maxLength=500;
+ const details=el('details');details.append(el('summary','Chat settings'));
+ const domain=el('select');for(const v of ['General','Business','Education','Technology','Cybersecurity','Healthcare','Finance'])domain.append(el('option',v));
+ const rounds=el('select');for(const v of [1,2,3,4,5])rounds.append(el('option',String(v)));
+ const demo=el('input');demo.type='checkbox';demo.checked=!status.key;
+ const label=el('label',' Demo mode (sample output)');label.prepend(demo);
+ if(!status.key)details.open=true;
+ if(!status.key)form.append(el('p','Live answers require a Gemini API key. Demo mode produces placeholders.','warn'));
+ details.append(el('div','Domain'),domain,el('div','Debate rounds'),rounds,label,el('p','Live mode sends your message to Google.','muted'));
+ const send=el('button','Send','go');send.type='submit';send.disabled=busy;
+ const actions=el('div',null,'actions');actions.append(send);form.append(q,details,actions);main.append(form);thread.scrollTop=thread.scrollHeight;
+ form.onsubmit=e=>{e.preventDefault();if(busy||q.value.trim().length<8)return;const context=turns.length?('Previous chat context:\n'+turns.slice(-3).map(d=>d.question+'\n'+d.decision.decision_summary).join('\n').slice(-3500)):'';run({question:q.value.trim(),details:context,domain:domain.value,rounds:+rounds.value,demo:demo.checked,parent_id:turns.length?turns[turns.length-1].id:null})};
+}
+async function run(body){
+ busy=true;sidebar();main.append(card('You',body.question));const progress=el('p','Agents are working…','muted');main.append(progress);
+ try{
+ const r=await fetch('/api/debate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!r.ok){const d=await r.json();throw Error(d.detail||'Request failed')}
+ const reader=r.body.getReader(),dec=new TextDecoder();let buf='',id;
+ for(;;){const {value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop();for(const l of lines){if(!l)continue;const event=JSON.parse(l);if(event.error)throw Error(event.error);if(event.working)progress.textContent=event.working+' is working…';if(event.done)id=event.done}}
+ if(!id)throw Error('Connection lost before completion.');
+ const d=await api('/api/debates/'+id);turns.push(d);selected=id;await reload();busy=false;sidebar();chat();
+ }catch(e){busy=false;sidebar();chat();error(e)}
+}
+const agentSessions=new Map();
+function openAgentChat(a){
+ if(!agentSessions.has(a.name))agentSessions.set(a.name,{messages:[],draft:'',pending:false});
+ const session=agentSessions.get(a.name);
+ const dialog=el('dialog',null,'agentdialog');
+ const head=el('div',null,'agenthead');head.append(el('strong',a.icon+' '+a.name),button('Close',()=>dialog.close()));
+ const log=el('div',null,'agentlog');
+ const form=el('form',null,'agentform'),q=el('textarea');q.placeholder='Message '+a.name+'…';q.value=session.draft;q.maxLength=4000;
+ const send=el('button','Send','go');send.type='submit';const errorLine=el('p',null,'warn');
+ function draw(){
+  log.replaceChildren(el('p',a.role,'muted'));
+  for(const m of session.messages)log.append(m.user?el('div',m.text,'userbubble'):card(a.name,m.text,a.color));
+  if(session.pending)log.append(el('p','Thinking…','muted'));
+  log.scrollTop=log.scrollHeight;send.disabled=session.pending;
+ }
+ q.oninput=()=>session.draft=q.value;
+ form.append(q,send,errorLine);dialog.append(head,log,form);document.body.append(dialog);
+ dialog.onclose=()=>dialog.remove();
+ form.onsubmit=async e=>{
+  e.preventDefault();const text=q.value.trim();if(!text||session.pending)return;
+  const context=session.messages.map(m=>(m.user?'User: ':'Agent: ')+m.text).join('\n').slice(-11000);
+  session.pending=true;errorLine.textContent='';draw();
+  try{
+   const result=await api('/api/agent-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:a.name,message:text,conversation:context})});
+   session.messages.push({user:true,text},{user:false,text:result.answer});session.draft='';q.value='';
+  }catch(e){errorLine.textContent=e.message}
+  finally{session.pending=false;draw()}
+ };
+ draw();dialog.showModal();q.focus();
+}
+$('new').onclick=newChat;
+(async()=>{try{status=await api('/api/status');await reload();newChat()}catch(e){main.replaceChildren(el('h1','ArguMind'),el('p','Start the backend with run.bat. '+e.message,'warn'))}})();
+</script></body></html>
